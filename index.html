@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volumetric In-Place Calculator · STOIIP &amp; GIIP</title>
+<style>
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef2f5; --text:#14212b; --muted:#5b6b78;
+  --border:#d8e0e6; --accent:#0b6e8a; --accent-ink:#ffffff; --oil:#b45309; --gas:#0b6e8a;
+  --good:#1a7f4b; --warn:#b42318; --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.05);
+  --bar-pos:#1a7f4b; --bar-neg:#c2410c;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e1419; --surface:#161e25; --surface2:#1d2730; --text:#e6edf2; --muted:#93a4b1;
+    --border:#2a3743; --accent:#3bb0d1; --accent-ink:#06222c; --oil:#f0a04b; --gas:#3bb0d1;
+    --good:#4cc38a; --warn:#f97066; --shadow:none; --bar-pos:#4cc38a; --bar-neg:#f59e6b;
+  }
+}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 56px}
+header h1{margin:0 0 4px;font-size:26px;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);max-width:70ch}
+.tabs{display:inline-flex;gap:4px;margin:22px 0 18px;padding:4px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:12px}
+.tab{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:600;
+  padding:9px 20px;border-radius:9px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.tab:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:var(--shadow)}
+.card + .card{margin-top:18px}
+.card h2{margin:0 0 14px;font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.field{display:grid;grid-template-columns:1fr minmax(120px,150px) 66px;gap:10px;align-items:center;margin-bottom:11px}
+.field label{font-size:14px}
+.field .unit{color:var(--muted);font-size:13px}
+input,select{width:100%;font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--border);
+  border-radius:8px;padding:8px 10px}
+input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
+input.bad{border-color:var(--warn)}
+.area-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:11px}
+.area-row .sub{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12.5px;color:var(--muted);margin:-4px 0 12px}
+.err{color:var(--warn);font-size:13px;margin:4px 0 0;min-height:1em}
+.divider{height:1px;background:var(--border);margin:14px 0}
+.results{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.kpi{border:1px solid var(--border);border-radius:12px;padding:14px 16px;background:var(--surface2)}
+.kpi .name{font-size:12.5px;color:var(--muted);font-weight:600}
+.kpi .val{font-size:28px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.2;margin-top:2px}
+.kpi .u{font-size:13px;color:var(--muted);font-weight:600}
+.kpi.primary{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.kpi.primary .val{color:var(--accent)}
+.kpi .alt{font-size:12.5px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:7px 0;border-bottom:1px solid var(--border)}
+tr:last-child td{border-bottom:0}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td small{color:var(--muted)}
+.torn{display:grid;grid-template-columns:130px 1fr 1fr;gap:6px 0;align-items:center;font-size:13px}
+.torn .lbl{color:var(--text)}
+.torn .half{height:22px;position:relative;display:flex}
+.torn .half.l{justify-content:flex-end;border-right:2px solid var(--muted)}
+.torn .bar{height:100%;min-width:2px;position:relative}
+.torn .bar span{position:absolute;top:50%;transform:translateY(-50%);font-size:11.5px;white-space:nowrap;color:var(--muted)}
+.torn .l .bar span{right:calc(100% + 5px)} .torn .r .bar span{left:calc(100% + 5px)}
+.torn .head{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.torn .head.c{text-align:center}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:var(--surface2);
+  border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin:6px 0;overflow-x:auto;white-space:pre}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+button.btn{appearance:none;font:inherit;font-weight:600;padding:9px 14px;border-radius:9px;cursor:pointer;
+  border:1px solid var(--border);background:var(--surface2);color:var(--text)}
+button.btn.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.btn:hover{filter:brightness(1.06)}
+.note{font-size:12.5px;color:var(--muted);margin-top:14px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);opacity:0;
+  background:var(--text);color:var(--bg);padding:9px 16px;border-radius:9px;font-size:14px;transition:.25s;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%)}
+footer{margin-top:28px;color:var(--muted);font-size:12.5px}
+@media print{
+  body{background:#fff;color:#000}.tabs,.actions,.toast{display:none}
+  .card{box-shadow:none;break-inside:avoid}.grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Volumetric In-Place Calculator</h1>
+    <p>Deterministic STOIIP and GIIP estimates for oil and gas reservoirs, using standard oilfield-unit volumetric equations.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Reservoir type">
+    <button class="tab" role="tab" id="tab-oil" aria-selected="true" aria-controls="panel">Oil Reservoir</button>
+    <button class="tab" role="tab" id="tab-gas" aria-selected="false" aria-controls="panel">Gas Reservoir</button>
+  </div>
+
+  <div class="grid" id="panel" role="tabpanel">
+    <div>
+      <section class="card">
+        <h2>Inputs</h2>
+        <div class="field">
+          <label for="formation">Formation</label>
+          <input type="text" id="formation" value="XXX" style="grid-column:span 2;text-align:left">
+        </div>
+
+        <div class="area-row">
+          <div>
+            <label for="areaMode" style="font-size:14px">Reservoir area entry</label>
+            <select id="areaMode">
+              <option value="lw">Length × Width (m)</option>
+              <option value="m2">Area (m²)</option>
+              <option value="acre">Area (acre)</option>
+              <option value="ha">Area (hectare)</option>
+              <option value="km2">Area (km²)</option>
+            </select>
+          </div>
+          <div class="sub" id="areaInputs"></div>
+        </div>
+        <p class="hint" id="areaHint"></p>
+
+        <div id="fields"></div>
+        <div class="err" id="err" role="alert"></div>
+
+        <div class="actions">
+          <button class="btn" id="reset">Reset to defaults</button>
+          <button class="btn" id="copy">Copy results</button>
+          <button class="btn" id="csv">Download CSV</button>
+          <button class="btn" id="print">Print</button>
+        </div>
+      </section>
+    </div>
+
+    <div>
+      <section class="card">
+        <h2 id="resTitle">Results</h2>
+        <div class="results" id="results"></div>
+      </section>
+
+      <section class="card">
+        <h2>Calculation breakdown</h2>
+        <table id="breakdown"></table>
+      </section>
+
+      <section class="card">
+        <h2>Sensitivity · ±20 % on each input</h2>
+        <div class="torn" id="tornado"></div>
+        <p class="note" style="margin-top:10px">Change in the headline result when one input is varied ±20 % (NTG capped at 1.0) with all others held constant.</p>
+      </section>
+
+      <section class="card">
+        <h2>Equations</h2>
+        <div id="eqs"></div>
+        <p class="note" id="eqNote"></p>
+      </section>
+    </div>
+  </div>
+
+  <footer>Static page — all calculations run locally in your browser. Based on Volumetric-Inplace-Calculator.xlsx.</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var M2_PER_ACRE = 4046.85642;
+  var AREA_TO_M2 = { m2:1, acre:M2_PER_ACRE, ha:10000, km2:1e6 };
+
+  // Defaults taken from the workbook sheets.
+  var CONFIG = {
+    oil: {
+      title:"Oil Reservoir",
+      areaDefault:{ mode:"lw", L:500, W:500 },
+      fields:[
+        {id:"h",   label:"Gross reservoir height, h gross", unit:"ft",       v:30,  min:0, max:1e5, step:"any"},
+        {id:"ntg", label:"Net to gross ratio, NTG",         unit:"frac.",    v:1,   min:0, max:1,   step:"0.01"},
+        {id:"phi", label:"Average porosity, φ",             unit:"frac.",    v:0.12,min:0, max:1,   step:"0.01"},
+        {id:"sw",  label:"Connate water saturation, Swc",   unit:"frac.",    v:0.15,min:0, max:1,   step:"0.01", maxExcl:true},
+        {id:"b",   label:"Initial oil FVF, Boi",            unit:"RB/STB",   v:1.3, min:1, max:10,  step:"0.01"},
+        {id:"r",   label:"Gas-oil ratio, GOR",              unit:"Scf/STB",  v:500, min:0, max:1e6, step:"any"}
+      ]
+    },
+    gas: {
+      title:"Gas Reservoir",
+      areaDefault:{ mode:"lw", L:1000, W:1000 },
+      fields:[
+        {id:"h",   label:"Gross reservoir height, h gross", unit:"ft",       v:30,  min:0, max:1e5, step:"any"},
+        {id:"ntg", label:"Net to gross ratio, NTG",         unit:"frac.",    v:1,   min:0, max:1,   step:"0.01"},
+        {id:"phi", label:"Average porosity, φ",             unit:"frac.",    v:0.12,min:0, max:1,   step:"0.01"},
+        {id:"sw",  label:"Connate water saturation, Swc",   unit:"frac.",    v:0.15,min:0, max:1,   step:"0.01", maxExcl:true},
+        {id:"b",   label:"Initial gas FVF, Bgi",            unit:"cf/SCF",   v:0.004,min:0,max:1,   step:"any", minExcl:true},
+        {id:"r",   label:"Condensate-gas ratio, CGR",       unit:"STB/MMSCF",v:50,  min:0, max:1e6, step:"any"}
+      ]
+    }
+  };
+
+  var type = "oil";
+  var state = { oil:null, gas:null };
+  function freshState(t){
+    var c = CONFIG[t], s = { formation:"XXX", area:{ mode:c.areaDefault.mode, L:c.areaDefault.L, W:c.areaDefault.W, A:0 }, f:{} };
+    c.fields.forEach(function(f){ s.f[f.id]=f.v; });
+    return s;
+  }
+  state.oil = freshState("oil"); state.gas = freshState("gas");
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  // ---------- Core volumetrics ----------
+  function areaAcres(a){
+    if(a.mode==="lw") return (a.L*a.W)/M2_PER_ACRE;
+    return a.A*AREA_TO_M2[a.mode]/M2_PER_ACRE;
+  }
+  function compute(t, areaAc, p){
+    var hcpv = areaAc*p.h*p.ntg*p.phi*(1-p.sw);           // acre-ft
+    if(t==="oil"){
+      var stoiip = 7758*hcpv/p.b/1e6;                       // MMstb  (7758 bbl per acre-ft)
+      var giip   = stoiip*p.r;                              // MMSCF
+      return { hcpv:hcpv, stoiip:stoiip, giip:giip, giipB:giip/1000, head:stoiip };
+    }
+    var g = 43560*hcpv/p.b/1e6;                             // MMSCF  (43,560 ft3 per acre-ft)
+    var c = g*p.r/1e6;                                      // MMstb
+    return { hcpv:hcpv, giip:g, giipB:g/1000, cond:c, head:g };
+  }
+
+  // ---------- Formatting ----------
+  function fmt(v, d){
+    if(!isFinite(v)) return "—";
+    var a = Math.abs(v);
+    var dec = d!=null ? d : (a===0?0 : a>=1000?1 : a>=100?2 : a>=1?3 : 4);
+    return v.toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:dec});
+  }
+  function fmtPct(v){ return (v>0?"+":"")+v.toFixed(1)+"%"; }
+
+  // ---------- UI build ----------
+  function buildInputs(){
+    var c = CONFIG[type], s = state[type];
+    $("formation").value = s.formation;
+    $("areaMode").value = s.area.mode;
+    buildAreaInputs();
+    var html = "";
+    c.fields.forEach(function(f){
+      html += '<div class="field"><label for="in-'+f.id+'">'+f.label+'</label>'+
+        '<input type="number" inputmode="decimal" id="in-'+f.id+'" step="'+f.step+'" value="'+s.f[f.id]+'">'+
+        '<span class="unit">['+f.unit+']</span></div>';
+    });
+    $("fields").innerHTML = html;
+    c.fields.forEach(function(f){
+      $("in-"+f.id).addEventListener("input", function(e){
+        s.f[f.id] = e.target.value===""? NaN : parseFloat(e.target.value);
+        update();
+      });
+    });
+  }
+  function buildAreaInputs(){
+    var s = state[type].area, box = $("areaInputs");
+    if(s.mode==="lw"){
+      box.innerHTML = '<input type="number" id="in-L" aria-label="Length in metres" step="any" value="'+s.L+'" placeholder="Length">'+
+                      '<input type="number" id="in-W" aria-label="Width in metres" step="any" value="'+s.W+'" placeholder="Width">';
+      $("in-L").addEventListener("input", function(e){ s.L = e.target.value===""?NaN:parseFloat(e.target.value); update(); });
+      $("in-W").addEventListener("input", function(e){ s.W = e.target.value===""?NaN:parseFloat(e.target.value); update(); });
+    } else {
+      box.innerHTML = '<input type="number" id="in-A" aria-label="Area" step="any" value="'+(isFinite(s.A)?s.A:"")+'" style="grid-column:span 2">';
+      $("in-A").addEventListener("input", function(e){ s.A = e.target.value===""?NaN:parseFloat(e.target.value); update(); });
+    }
+  }
+
+  // ---------- Validation ----------
+  function validate(){
+    var c = CONFIG[type], s = state[type], errs = [], bad = {};
+    var a = s.area;
+    var areaOk = a.mode==="lw" ? (isFinite(a.L)&&isFinite(a.W)&&a.L>0&&a.W>0) : (isFinite(a.A)&&a.A>0);
+    if(!areaOk) errs.push("Reservoir area must be greater than zero.");
+    ["in-L","in-W","in-A"].forEach(function(id){ var el=$(id); if(el) el.classList.toggle("bad", !areaOk); });
+    c.fields.forEach(function(f){
+      var v = s.f[f.id], ok = isFinite(v) && v>=f.min && v<=f.max && !(f.maxExcl&&v>=f.max) && !(f.minExcl&&v<=f.min);
+      $("in-"+f.id).classList.toggle("bad", !ok);
+      if(!ok) errs.push(f.label.split(",")[0]+" must be "+(f.minExcl?">":"between ")+f.min+(f.minExcl?"":(f.maxExcl?" and <":" and ")+f.max)+".");
+    });
+    $("err").textContent = errs.join(" ");
+    return errs.length===0;
+  }
+
+  // ---------- Render ----------
+  function kpi(name,val,unit,cls,alt){
+    return '<div class="kpi '+(cls||"")+'"><div class="name">'+name+'</div><div class="val">'+val+
+      ' <span class="u">'+unit+'</span></div>'+(alt?'<div class="alt">'+alt+'</div>':"")+'</div>';
+  }
+  function render(r, areaAc, p){
+    var s = state[type], ok = !!r;
+    $("resTitle").textContent = (s.formation? s.formation+" · " : "") + CONFIG[type].title + " results";
+    var h = "";
+    if(type==="oil"){
+      h += kpi("STOIIP", ok?fmt(r.stoiip):"—", "MMstb", "primary", ok? fmt(r.stoiip*1e6*0.158987294928/1e6,3)+" million Sm³":"");
+      h += kpi("Associated GIIP", ok?fmt(r.giip):"—", "MMSCF");
+      h += kpi("Associated GIIP", ok?fmt(r.giipB):"—", "BSCF");
+    } else {
+      h += kpi("GIIP", ok?fmt(r.giip):"—", "MMSCF", "primary");
+      h += kpi("GIIP", ok?fmt(r.giipB):"—", "BSCF", "primary");
+      h += kpi("Condensate in place", ok?fmt(r.cond):"—", "MMstb");
+    }
+    $("results").innerHTML = h;
+
+    var rows = [];
+    var A = ok?areaAc:NaN;
+    rows.push(["Reservoir area", fmt(A,3)+" <small>acre</small>"]);
+    rows.push(["Gross bulk volume", ok?fmt(A*p.h,1)+" <small>acre-ft</small>":"—"]);
+    rows.push(["Net bulk volume (× NTG)", ok?fmt(A*p.h*p.ntg,1)+" <small>acre-ft</small>":"—"]);
+    rows.push(["Pore volume (× φ)", ok?fmt(A*p.h*p.ntg*p.phi,1)+" <small>acre-ft</small>":"—"]);
+    rows.push(["Hydrocarbon pore volume (× (1 − Swc))", ok?fmt(r.hcpv,1)+" <small>acre-ft</small>":"—"]);
+    rows.push(["Hydrocarbon pore volume", ok?fmt(r.hcpv*7758/1e6,3)+" <small>MMRB</small>":"—"]);
+    rows.push(["Hydrocarbon saturation, 1 − Swc", ok?fmt(1-p.sw,3):"—"]);
+    $("breakdown").innerHTML = rows.map(function(x){ return "<tr><td>"+x[0]+"</td><td>"+x[1]+"</td></tr>"; }).join("");
+  }
+
+  function renderTornado(areaAc, p){
+    var c = CONFIG[type], items = [];
+    var base = compute(type, areaAc, p).head;
+    function test(label, mutateArea, key){
+      function run(k){
+        var a = areaAc, q = Object.assign({}, p);
+        if(mutateArea) a = areaAc*k; else q[key] = Math.min(key==="ntg"||key==="phi"?1:Infinity, q[key]*k);
+        if(key==="sw") q.sw = Math.min(0.999, p.sw*k);
+        return compute(type, a, q).head;
+      }
+      var lo = (run(0.8)/base-1)*100, hi = (run(1.2)/base-1)*100;
+      items.push({label:label, lo:lo, hi:hi, span:Math.max(Math.abs(lo),Math.abs(hi))});
+    }
+    test("Area", true);
+    c.fields.slice(0,5).forEach(function(f){
+      var short = {h:"Gross height",ntg:"NTG",phi:"Porosity",sw:"Swc",b:type==="oil"?"Boi":"Bgi"}[f.id];
+      test(short,false,f.id);
+    });
+    items.sort(function(a,b){ return b.span-a.span; });
+    var max = Math.max.apply(null, items.map(function(i){return i.span;})) || 1;
+    var h = '<div class="head"></div><div class="head c">−20 %</div><div class="head c">+20 %</div>';
+    items.forEach(function(i){
+      function bar(v, side){
+        var w = Math.abs(v)/max*100, col = v>=0?"var(--bar-pos)":"var(--bar-neg)";
+        return '<div class="half '+side+'"><div class="bar" style="width:'+w.toFixed(1)+'%;background:'+col+'"><span>'+fmtPct(v)+'</span></div></div>';
+      }
+      h += '<div class="lbl">'+i.label+'</div>'+bar(i.lo,"l")+bar(i.hi,"r");
+    });
+    $("tornado").innerHTML = h;
+  }
+
+  function renderEqs(){
+    if(type==="oil"){
+      $("eqs").innerHTML =
+        '<div class="formula">STOIIP [MMstb] = 7758 · A[acre] · h · NTG · φ · (1 − Swc) / Boi / 10⁶</div>'+
+        '<div class="formula">GIIP [MMSCF] = STOIIP [MMstb] · GOR [Scf/STB]\nGIIP [BSCF] = GIIP [MMSCF] / 1000</div>';
+      $("eqNote").textContent = "7758 = barrels per acre-ft. Associated gas is the solution gas that accompanies the stock-tank oil.";
+    } else {
+      $("eqs").innerHTML =
+        '<div class="formula">GIIP [MMSCF] = 43560 · A[acre] · h · NTG · φ · (1 − Swc) / Bgi / 10⁶</div>'+
+        '<div class="formula">GIIP [BSCF] = GIIP [MMSCF] / 1000\nCondensate [MMstb] = GIIP [MMSCF] · CGR [STB/MMSCF] / 10⁶</div>';
+      $("eqNote").textContent = "43,560 = ft³ per acre-ft. The source workbook's gas sheet omits NTG from the equation; it is included here (identical results at the default NTG = 1).";
+    }
+  }
+
+  var lastResult = null;
+  function update(){
+    var s = state[type];
+    var ok = validate();
+    var ac = areaAcres(s.area), p = s.f, r = null;
+    if(ok){ r = compute(type, ac, p); }
+    lastResult = ok ? { r:r, ac:ac } : null;
+    render(r, ac, p);
+    if(ok) renderTornado(ac, p); else $("tornado").innerHTML = '<div class="lbl" style="grid-column:1/-1;color:var(--muted)">Enter valid inputs to see sensitivity.</div>';
+    var m = s.area.mode;
+    $("areaHint").textContent = ok ? "Equivalent to "+fmt(ac,3)+" acre ("+fmt(ac*M2_PER_ACRE,0)+" m²)." : "";
+  }
+
+  // ---------- Events ----------
+  function switchTab(t){
+    type = t;
+    $("tab-oil").setAttribute("aria-selected", t==="oil");
+    $("tab-gas").setAttribute("aria-selected", t==="gas");
+    buildInputs(); renderEqs(); update();
+  }
+  $("tab-oil").addEventListener("click", function(){ switchTab("oil"); });
+  $("tab-gas").addEventListener("click", function(){ switchTab("gas"); });
+
+  $("formation").addEventListener("input", function(e){ state[type].formation = e.target.value; update(); });
+  $("areaMode").addEventListener("change", function(e){
+    var a = state[type].area, old = a.mode, ac = areaAcres(a), nm = e.target.value;
+    a.mode = nm;
+    if(nm!=="lw" && isFinite(ac)){
+      var v = ac*M2_PER_ACRE/AREA_TO_M2[nm];
+      a.A = parseFloat(v.toPrecision(8));
+    }
+    if(nm==="lw" && old!=="lw" && isFinite(ac)){
+      var side = Math.sqrt(ac*M2_PER_ACRE); a.L = a.W = parseFloat(side.toPrecision(8));
+    }
+    buildAreaInputs(); update();
+  });
+
+  $("reset").addEventListener("click", function(){ state[type] = freshState(type); buildInputs(); update(); toast("Reset to workbook defaults"); });
+  $("print").addEventListener("click", function(){ window.print(); });
+
+  function summaryRows(){
+    if(!lastResult) return null;
+    var r = lastResult.r, s = state[type], rows = [["Formation", s.formation],["Reservoir type", CONFIG[type].title],["Area (acre)", lastResult.ac]];
+    CONFIG[type].fields.forEach(function(f){ rows.push([f.label+" ["+f.unit+"]", s.f[f.id]]); });
+    if(type==="oil"){
+      rows.push(["STOIIP [MMstb]", r.stoiip],["Associated GIIP [MMSCF]", r.giip],["Associated GIIP [BSCF]", r.giipB]);
+    } else {
+      rows.push(["GIIP [MMSCF]", r.giip],["GIIP [BSCF]", r.giipB],["Condensate in place [MMstb]", r.cond]);
+    }
+    return rows;
+  }
+  $("copy").addEventListener("click", function(){
+    var rows = summaryRows(); if(!rows){ toast("Fix the inputs first"); return; }
+    var text = rows.map(function(x){ return x[0]+": "+(typeof x[1]==="number"?fmt(x[1],4):x[1]); }).join("\n");
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast("Results copied"); }, function(){ toast("Copy not permitted by browser"); });
+    } else toast("Copy not supported in this browser");
+  });
+  $("csv").addEventListener("click", function(){
+    var rows = summaryRows(); if(!rows){ toast("Fix the inputs first"); return; }
+    var csv = "Parameter,Value\n"+rows.map(function(x){ return '"'+String(x[0]).replace(/"/g,'""')+'","'+String(x[1]).replace(/"/g,'""')+'"'; }).join("\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+    a.download = (type==="oil"?"stoiip":"giip")+"-results.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+
+  var tt;
+  function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(tt); tt=setTimeout(function(){ t.classList.remove("show"); },1800); }
+
+  switchTab("oil");
+})();
+</script>
+</body>
+</html>
